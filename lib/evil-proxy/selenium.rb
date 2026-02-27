@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'evil-proxy/async'
 
 EvilProxy::HTTPProxyServer.class_eval do

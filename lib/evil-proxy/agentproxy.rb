@@ -1,7 +1,10 @@
+# frozen_string_literal: true
+
 require 'webrick'
 require 'webrick/https'
 require 'webrick/httpproxy'
 require 'openssl'
+require 'net/http'
 
 class EvilProxy::AgentProxyServer < EvilProxy::HTTPProxyServer
 

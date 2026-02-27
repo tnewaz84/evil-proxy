@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "evil-proxy/version"
 require "evil-proxy/httpproxy"
 require "evil-proxy/mitmproxy"

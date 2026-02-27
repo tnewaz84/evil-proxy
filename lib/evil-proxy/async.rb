@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 EvilProxy::HTTPProxyServer.class_eval do
   attr_reader :thread
   alias_method :original_start, :start

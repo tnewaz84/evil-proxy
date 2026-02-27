@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'evil-proxy/httpproxy'
 require 'evil-proxy/agentproxy'
 require 'evil-proxy/quickcert'
@@ -9,6 +11,7 @@ class EvilProxy::MITMProxyServer < EvilProxy::HTTPProxyServer
     @mitm_pattern = config[:MITMPattern]
     @mitm_servers = {}
     @mitm_port = 4433
+    @mitm_mutex = Mutex.new
   end
 
   def ca
@@ -32,7 +35,7 @@ class EvilProxy::MITMProxyServer < EvilProxy::HTTPProxyServer
     ca_config[:ca_rsa_key_length] ||= 2048
 
     ca_config[:cert_days] ||= 365 # one year
-    ca_config[:cert_key_length_min] ||= 1024
+    ca_config[:cert_key_length_min] ||= 2048
     ca_config[:cert_key_length_max] ||= 2048
 
     ca_config[:crl_file] ||= File.join ca_config[:crl_dir], "#{ca_config[:hostname]}.crl"
@@ -79,27 +82,29 @@ class EvilProxy::MITMProxyServer < EvilProxy::HTTPProxyServer
         return mitm_server if mitm_server
       end
     end
-    raise RuntimeError, "No avaliable port found, stop retrying"
+    raise RuntimeError, "No available port found, stop retrying"
   end
 
   def start_mitm_server host, port
-    if @mitm_servers[host]
-      return @mitm_servers[host].config[:Port]
-    else
-      cert, key = create_self_signed_cert host
-      agent_config = self.config.merge(
-        MITMProxyServer: self,
-        SSLEnable: true,
-        SSLVerifyClient: OpenSSL::SSL::VERIFY_NONE,
-        SSLCertificate: cert,
-        SSLPrivateKey: key,
-      )
-      mitm_server = retry_start_agent_server agent_config
+    @mitm_mutex.synchronize do
+      if @mitm_servers[host]
+        return @mitm_servers[host].config[:Port]
+      else
+        cert, key = create_self_signed_cert host
+        agent_config = self.config.merge(
+          MITMProxyServer: self,
+          SSLEnable: true,
+          SSLVerifyClient: OpenSSL::SSL::VERIFY_NONE,
+          SSLCertificate: cert,
+          SSLPrivateKey: key,
+        )
+        mitm_server = retry_start_agent_server agent_config
 
-      @mitm_servers[host] = mitm_server
+        @mitm_servers[host] = mitm_server
 
-      Thread.new do mitm_server.start end
-      return mitm_server.config[:Port]
+        Thread.new do mitm_server.start end
+        return mitm_server.config[:Port]
+      end
     end
   end
 
